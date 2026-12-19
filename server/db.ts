@@ -3,7 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : process.env.VERCEL
+    ? path.join('/tmp', 'haven-hotel-data')
+    : path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'haven-hotel.db');
 
 let dbInstance: DatabaseSync | null = null;
