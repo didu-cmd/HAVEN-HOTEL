@@ -1,0 +1,6 @@
+{
+  "name": "Haven Hotel — Addis Ababa",
+  "description": "Contemporary quiet-luxury boutique hotel website and direct booking platform for Haven Hotel in Geja Sefer, Lideta, Addis Ababa, Ethiopia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
