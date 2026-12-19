@@ -9,14 +9,18 @@ import crypto2 from "node:crypto";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 var DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : process.env.VERCEL ? path.join("/tmp", "haven-hotel-data") : path.resolve(process.cwd(), "data");
 var DB_PATH = path.join(DATA_DIR, "haven-hotel.db");
 var dbInstance = null;
 function getDb() {
   if (dbInstance) return dbInstance;
+  const sqliteModule = process.getBuiltinModule?.("node:sqlite");
+  const DatabaseSyncCtor = sqliteModule?.DatabaseSync;
+  if (!DatabaseSyncCtor) {
+    throw new Error("Built-in node:sqlite module is unavailable in this Node.js runtime.");
+  }
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  const db = new DatabaseSync(DB_PATH);
+  const db = new DatabaseSyncCtor(DB_PATH);
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec("PRAGMA foreign_keys = ON;");
   db.exec("PRAGMA busy_timeout = 5000;");
