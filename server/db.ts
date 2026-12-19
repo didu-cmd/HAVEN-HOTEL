@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync as SqliteDatabaseSync } from 'node:sqlite';
 
 const DATA_DIR = process.env.DATA_DIR
   ? path.resolve(process.env.DATA_DIR)
@@ -10,7 +10,7 @@ const DATA_DIR = process.env.DATA_DIR
     : path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'haven-hotel.db');
 
-let dbInstance: DatabaseSync | null = null;
+let dbInstance: SqliteDatabaseSync | null = null;
 
 export interface RoomRow {
   id: string;
@@ -111,11 +111,19 @@ export interface StaffRow {
   created_at: string;
 }
 
-export function getDb(): DatabaseSync {
+export function getDb(): SqliteDatabaseSync {
   if (dbInstance) return dbInstance;
 
+  const sqliteModule = process.getBuiltinModule?.('node:sqlite') as
+    | { DatabaseSync?: typeof SqliteDatabaseSync }
+    | undefined;
+  const DatabaseSyncCtor = sqliteModule?.DatabaseSync;
+  if (!DatabaseSyncCtor) {
+    throw new Error('Built-in node:sqlite module is unavailable in this Node.js runtime.');
+  }
+
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  const db = new DatabaseSync(DB_PATH);
+  const db = new DatabaseSyncCtor(DB_PATH);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA busy_timeout = 5000;');
@@ -127,7 +135,7 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
-function initSchema(db: DatabaseSync): void {
+function initSchema(db: SqliteDatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS rooms (
       id TEXT PRIMARY KEY,
@@ -258,7 +266,7 @@ function initSchema(db: DatabaseSync): void {
   `);
 }
 
-function seedDefaults(db: DatabaseSync): void {
+function seedDefaults(db: SqliteDatabaseSync): void {
   const now = new Date().toISOString();
 
   const existingRooms = db.prepare('SELECT COUNT(*) as count FROM rooms').get() as { count: number };
@@ -300,7 +308,7 @@ function seedDefaults(db: DatabaseSync): void {
   // Reservations only come from real website submissions or reception staff entry.
 }
 
-export function withImmediateTransaction<T>(fn: (db: DatabaseSync) => T): T {
+export function withImmediateTransaction<T>(fn: (db: SqliteDatabaseSync) => T): T {
   const db = getDb();
   db.exec('BEGIN IMMEDIATE;');
   try {
@@ -318,7 +326,7 @@ export function withImmediateTransaction<T>(fn: (db: DatabaseSync) => T): T {
 }
 
 export function getBookedRoomUnits(
-  db: DatabaseSync,
+  db: SqliteDatabaseSync,
   roomId: string,
   checkIn: string,
   checkOut: string,
@@ -347,7 +355,7 @@ export function getBookedRoomUnits(
 }
 
 export function getAvailableUnitsForRoom(
-  db: DatabaseSync,
+  db: SqliteDatabaseSync,
   room: RoomRow,
   checkIn: string,
   checkOut: string,
@@ -366,7 +374,7 @@ export function generateId(prefix: string): string {
   return `${prefix}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-export function generateUniqueReference(db: DatabaseSync): string {
+export function generateUniqueReference(db: SqliteDatabaseSync): string {
   const year = new Date().getFullYear();
   for (let i = 0; i < 20; i++) {
     const code = `HVN-${year}-${crypto.randomInt(1000, 9999)}`;
@@ -379,7 +387,7 @@ export function generateUniqueReference(db: DatabaseSync): string {
 }
 
 export function appendAuditLog(
-  db: DatabaseSync,
+  db: SqliteDatabaseSync,
   reservationId: string,
   actorName: string,
   actorRole: string,
@@ -401,7 +409,7 @@ export function appendAuditLog(
 }
 
 export function createNotification(
-  db: DatabaseSync,
+  db: SqliteDatabaseSync,
   type: NotificationRow['type'],
   title: string,
   detail: string,
