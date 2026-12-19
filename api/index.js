@@ -510,7 +510,6 @@ function parsePositiveInt(value, min, max) {
 }
 
 // server/app.ts
-getDb();
 var app = express();
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
@@ -519,6 +518,17 @@ app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   next();
+});
+app.use("/api", (_req, res, next) => {
+  try {
+    getDb();
+    next();
+  } catch (err) {
+    console.error("Database initialization error:", err instanceof Error ? err.message : "unknown");
+    res.status(503).json({
+      error: "Database service unavailable. Ensure Node.js 22+ is enabled and storage is writable."
+    });
+  }
 });
 var sseClients = /* @__PURE__ */ new Map();
 function broadcastReceptionEvent(event, payload) {

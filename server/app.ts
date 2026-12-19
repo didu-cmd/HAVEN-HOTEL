@@ -46,9 +46,6 @@ import {
   validateBookingDates,
 } from './validation.ts';
 
-// Ensure database is initialized & seeded on boot
-getDb();
-
 export const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
@@ -59,6 +56,19 @@ app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
+});
+
+// Lazy SQLite initialization so serverless cold starts fail gracefully instead of crashing import
+app.use('/api', (_req, res, next) => {
+  try {
+    getDb();
+    next();
+  } catch (err) {
+    console.error('Database initialization error:', err instanceof Error ? err.message : 'unknown');
+    res.status(503).json({
+      error: 'Database service unavailable. Ensure Node.js 22+ is enabled and storage is writable.',
+    });
+  }
 });
 
 // Active SSE reception connections
